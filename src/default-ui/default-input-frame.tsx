@@ -98,7 +98,7 @@ function getErrorText(errorTest?: string) {
 }
 
 
-function getHintsText(hintsText?: string) {
+function getHintsText(hintsText?: any) {
     if (!hintsText) {
         return ""
     }

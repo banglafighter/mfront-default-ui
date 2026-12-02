@@ -276,6 +276,112 @@ export function DefaultSelectField({options, labelKey, valueKey, multiple, custo
         createNewTagModeSelectItem(event)
     }, [createNewTagModeSelectItem])
 
+    // Bulk paste is independent of the existing keyboard tag creation.
+    const isBulkPastingRef = mmReactUseRef<boolean>(false)
+
+    const handleTagModePaste = mmReactUseCallback(async (event: any) => {
+        if (!isTagMode || !multiple || !createNewItem) {
+            return
+        }
+
+        const text = event.clipboardData?.getData('text/plain')
+        if (!text || !/[\r\n,;\t]/.test(text)) {
+            return
+        }
+
+        const values = Array.from(new Set<string>(
+            (text as string)
+                .split(/[\r\n,;\t]+/)
+                .map(item => item.trim())
+                .filter(Boolean)
+        ))
+
+        if (!values.length) {
+            return
+        }
+
+        event.preventDefault()
+
+        if (isBulkPastingRef.current) {
+            return
+        }
+
+        isBulkPastingRef.current = true
+        setSearchText('')
+
+        const newItems: Array<any> = []
+        const pastedOptions = new Map<string, any>()
+        const availableOptions = new Map<string, any>(
+            selectOptions.map(item => [String(item.value), item])
+        )
+
+        try {
+            for (const value of values) {
+                const existing = availableOptions.get(value)
+                if (existing) {
+                    pastedOptions.set(value, existing)
+                    continue
+                }
+
+                const items = await new Promise<Array<any>>((resolve, reject) => {
+                    try {
+                        createNewItem(value, (newOptions: Array<any>) => {
+                            resolve(Array.isArray(newOptions) ? newOptions : [])
+                        })
+                    } catch (error) {
+                        reject(error)
+                    }
+                })
+
+                for (const item of items) {
+                    if (!item || item[valueKey] === undefined || item[valueKey] === null) {
+                        continue
+                    }
+
+                    const key = String(item[valueKey])
+                    const formatted = availableOptions.get(key) ?? {
+                        value: item[valueKey],
+                        label: customOption ? customOption(item, labelKey, valueKey, options) : String(item[labelKey]),
+                        raw: item
+                    }
+
+                    if (!availableOptions.has(key)) {
+                        newItems.push(item)
+                        availableOptions.set(key, formatted)
+                    }
+
+                    pastedOptions.set(key, formatted)
+                }
+            }
+        } catch (error) {
+            console.error('Failed to create pasted select tags', error)
+        } finally {
+            try {
+                if (reactSelectRef.current && pastedOptions.size) {
+                    mergeDynamicOptions(newItems)
+
+                    const currentSelection = reactSelectRef.current.getValue() || []
+                    const selection = new Map<string, any>(
+                        currentSelection.map((item: any) => [String(item.value), item])
+                    )
+                    const previousSize = selection.size
+
+                    for (const [key, item] of pastedOptions) {
+                        if (!selection.has(key)) {
+                            selection.set(key, item)
+                        }
+                    }
+
+                    if (selection.size !== previousSize) {
+                        processValueChange(Array.from(selection.values()))
+                    }
+                }
+            } finally {
+                isBulkPastingRef.current = false
+            }
+        }
+    }, [isTagMode, multiple, createNewItem, selectOptions, valueKey, labelKey, customOption, options, mergeDynamicOptions, processValueChange])
+
     const filterOption = mmReactUseCallback((option: any, inputValue: string) => {
         const searchValue = inputValue.trim().toLocaleLowerCase()
 
@@ -318,65 +424,77 @@ export function DefaultSelectField({options, labelKey, valueKey, multiple, custo
             className={className}
             id={id}
             {...gridItemProps}
-            element={(labelId: string) => (
-                <Select
-                    menuPosition="fixed"
-                    menuPlacement="auto"
-                    menuShouldScrollIntoView={false}
-                    ref={reactSelectRef}
-                    id={labelId}
-                    isMulti={multiple}
-                    isClearable={showClear}
-                    isLoading={isLoading}
-                    isSearchable={isSearchable}
-                    placeholder={placeholder ? placeholder : _t("Select an option")}
+            element={(labelId: string) => {
+                const selectElement = (
+                    <Select
+                        menuPosition="fixed"
+                        menuPlacement="auto"
+                        menuShouldScrollIntoView={false}
+                        ref={reactSelectRef}
+                        id={labelId}
+                        isMulti={multiple}
+                        isClearable={showClear}
+                        isLoading={isLoading}
+                        isSearchable={isSearchable}
+                        placeholder={placeholder ? placeholder : _t("Select an option")}
 
-                    filterOption={filterOption}
-                    inputValue={searchText}
+                        filterOption={filterOption}
+                        inputValue={searchText}
 
-                    value={processedSelectedValue}
-                    options={selectOptions}
-                    onChange={onValueChange}
-                    onInputChange={onInputChange}
-                    onKeyDown={handleKeyDown}
-                    noOptionsMessage={getNoOptionsContent}
-                    components={{DropdownIndicator, ClearIndicator, MultiValueRemove, LoadingMessage}}
-                    unstyled={true}
-                    classNames={{
-                        container: ({isFocused}) => mergeWind(
-                            "relative",
-                            isFocused && "z-[100]"
-                        ),
-                        control: ({isFocused}) => mergeWind(
-                            "flex min-h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-                            isFocused && "border-muted-foreground/40 shadow-sm outline-none ring-0",
-                            isError && "border-danger focus-within:ring-danger border-danger"
-                        ),
-                        valueContainer: () => "flex flex-wrap items-center gap-1.5",
-                        placeholder: () => "text-muted-foreground text-sm",
-                        input: () => "text-foreground text-sm outline-none",
-                        singleValue: () => "text-foreground text-sm",
-                        multiValue: () => "flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground",
-                        multiValueLabel: () => "truncate max-w-[100px]",
-                        indicatorsContainer: () => "flex items-center gap-1 ml-auto text-muted-foreground",
-                        menu: () => "mt-2 relative z-[110] min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-80 zoom-in-95 data-[side=bottom]:slide-in-from-top-2",
-                        menuList: () => "p-1 max-h-72 overflow-y-auto overscroll-contain",
-                        option: ({isSelected, isFocused}) => mergeWind(
-                            "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-                            isFocused && "bg-accent text-accent-foreground cursor-pointer",
-                            isSelected && "bg-accent text-accent-foreground font-medium"
-                        ),
-                        noOptionsMessage: () => "text-sm text-muted-foreground text-center py-2",
-                        loadingMessage: () => "text-sm text-muted-foreground text-center py-2"
-                    }}
-                    styles={{
-                        control: (base) => ({
-                            ...base,
-                            minHeight: '2rem',
-                        }),
-                    }}
-                />
-            )}/>
+                        value={processedSelectedValue}
+                        options={selectOptions}
+                        onChange={onValueChange}
+                        onInputChange={onInputChange}
+                        onKeyDown={handleKeyDown}
+                        noOptionsMessage={getNoOptionsContent}
+                        components={{DropdownIndicator, ClearIndicator, MultiValueRemove, LoadingMessage}}
+                        unstyled={true}
+                        classNames={{
+                            container: ({isFocused}) => mergeWind(
+                                "relative",
+                                isFocused && "z-[100]"
+                            ),
+                            control: ({isFocused}) => mergeWind(
+                                "flex min-h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+                                isFocused && "border-muted-foreground/40 shadow-sm outline-none ring-0",
+                                isError && "border-danger focus-within:ring-danger border-danger"
+                            ),
+                            valueContainer: () => "flex flex-wrap items-center gap-1.5",
+                            placeholder: () => "text-muted-foreground text-sm",
+                            input: () => "text-foreground text-sm outline-none",
+                            singleValue: () => "text-foreground text-sm",
+                            multiValue: () => "flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground",
+                            multiValueLabel: () => "truncate max-w-[100px]",
+                            indicatorsContainer: () => "flex items-center gap-1 ml-auto text-muted-foreground",
+                            menu: () => "mt-2 relative z-[110] min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-80 zoom-in-95 data-[side=bottom]:slide-in-from-top-2",
+                            menuList: () => "p-1 max-h-72 overflow-y-auto overscroll-contain",
+                            option: ({isSelected, isFocused}) => mergeWind(
+                                "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+                                isFocused && "bg-accent text-accent-foreground cursor-pointer",
+                                isSelected && "bg-accent text-accent-foreground font-medium"
+                            ),
+                            noOptionsMessage: () => "text-sm text-muted-foreground text-center py-2",
+                            loadingMessage: () => "text-sm text-muted-foreground text-center py-2"
+                        }}
+                        styles={{
+                            control: (base) => ({
+                                ...base,
+                                minHeight: '2rem',
+                            }),
+                        }}
+                    />
+                )
+
+                if (isTagMode && multiple && createNewItem) {
+                    return (
+                        <div style={{display: 'contents'}} onPasteCapture={handleTagModePaste}>
+                            {selectElement}
+                        </div>
+                    )
+                }
+
+                return selectElement
+            }}/>
     )
 }
 
