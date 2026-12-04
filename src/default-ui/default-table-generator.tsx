@@ -1,8 +1,9 @@
-import {SortDirection, WebTableGeneratorColumnProps, WebTableGeneratorProps} from "mmcore-ui";
+import {SortDirection, WebTableGeneratorColumnProps, WebTableGeneratorProps, WebTableSelectionValue} from "mmcore-ui";
 import {DefaultTable, DefaultTBody, DefaultTD, DefaultTH, DefaultTHead, DefaultTR} from "./default-table";
 import {MmReactFragment, mmReactUseState, UINode} from "mmcore";
 import {mergeWind} from "mfront-default-ui";
 import {ArrowDownNarrowWide, ArrowDownUp, ArrowUpWideNarrow} from "lucide-react";
+import {Checkbox} from "./default-check-field";
 
 
 function SortableTH({sortable, label, name, sortIcon, sortAscIcon, sortDescIcon, onClickSort, columnClassName, sortDirection}: WebTableGeneratorColumnProps & WebTableGeneratorProps & {sortDirection?: SortDirection}) {
@@ -62,13 +63,132 @@ export function DefaultTableGenerator(
         rowWrapper,
         skipRenderedRow,
         externalRowWrapperClassName,
+        selectionField,
+        selectedItems,
+        defaultSelectedItems,
+        onSelectionChange,
+        isRowSelectable,
         ...props
     }: WebTableGeneratorProps) {
     const [sortingState, setSortingState] = mmReactUseState<{column: string, direction: SortDirection} | null>(null)
+    const [internalSelectedItems, setInternalSelectedItems] = mmReactUseState<WebTableSelectionValue[]>(defaultSelectedItems ?? [])
 
     const _sortIcon: UINode = sortIcon ?? <ArrowDownUp size={14}/>
     const _sortAscIcon: UINode = sortAscIcon ?? <ArrowDownNarrowWide size={14}/>
     const _sortDescIcon: UINode = sortDescIcon ?? <ArrowUpWideNarrow size={14}/>
+
+    const isSelectionEnabled = !!selectionField && !isExternalRow && !renderRow && !skipRenderedRow
+    const isControlledSelection = selectedItems !== undefined
+    const currentSelectedItems = selectedItems ?? internalSelectedItems
+    const selectedSet = new Set(currentSelectedItems)
+
+    const getSelectionValue = (row: Record<string, any>): WebTableSelectionValue | undefined => {
+        if (!selectionField) {
+            return undefined
+        }
+
+        const value = row[selectionField]
+
+        if (typeof value === "string" && value.trim() !== "") {
+            return value
+        }
+
+        if (typeof value === "number" && Number.isFinite(value)) {
+            return value
+        }
+
+        return undefined
+    }
+
+    const canSelectRow = (row: Record<string, any>): boolean => {
+        return getSelectionValue(row) !== undefined && (isRowSelectable?.(row) ?? true)
+    }
+
+    const selectableItems: WebTableSelectionValue[] = isSelectionEnabled ? [...new Set(
+        engine.dataList
+            .filter(canSelectRow)
+            .map(getSelectionValue)
+            .filter((value): value is WebTableSelectionValue => value !== undefined)
+    )] : []
+
+    const isAllSelected = selectableItems.length > 0 && selectableItems.every(item => selectedSet.has(item))
+    const isPartiallySelected = !isAllSelected && selectableItems.some(item => selectedSet.has(item))
+
+    const updateSelectedItems = (items: WebTableSelectionValue[]) => {
+        const values = [...new Set(items)]
+
+        if (!isControlledSelection) {
+            setInternalSelectedItems(values)
+        }
+
+        if (onSelectionChange) {
+            onSelectionChange(values)
+        }
+    }
+
+    const handleSelectAll = (checked: boolean) => {
+        if (checked) {
+            updateSelectedItems([...currentSelectedItems, ...selectableItems])
+        } else {
+            const selectableSet = new Set(selectableItems)
+            updateSelectedItems(currentSelectedItems.filter(item => !selectableSet.has(item)))
+        }
+    }
+
+    const handleSelectItem = (value: WebTableSelectionValue, checked: boolean) => {
+        if (checked) {
+            updateSelectedItems([...currentSelectedItems, value])
+        } else {
+            updateSelectedItems(currentSelectedItems.filter(item => item !== value))
+        }
+    }
+
+    const renderSelectionHeader = () => {
+        if (!isSelectionEnabled) {
+            return
+        }
+
+        return (
+            <DefaultTH className="w-10 text-center">
+                <div className="flex items-center justify-center">
+                    <Checkbox
+                         className="border-gray-400 dark:border-gray-500"
+                        disabled={!selectableItems.length}
+                        checked={isAllSelected ? true : isPartiallySelected ? "indeterminate" : false}
+                        onCheckedChange={checked => {
+                            handleSelectAll(checked === true)
+                        }}
+                    />
+                </div>
+            </DefaultTH>
+        )
+    }
+
+    const renderSelectionCell = (row: Record<string, UINode>) => {
+        if (!isSelectionEnabled) {
+            return
+        }
+
+        const selectionValue = getSelectionValue(row)
+        const isSelectable = canSelectRow(row)
+
+        return (
+            <DefaultTD className="w-10 text-center">
+                <div className="flex items-center justify-center">
+                    <Checkbox
+                        disabled={!isSelectable}
+                        checked={selectionValue !== undefined && selectedSet.has(selectionValue)}
+                        onClick={event => event.stopPropagation()}
+                        onCheckedChange={checked => {
+                            if (selectionValue !== undefined && isSelectable) {
+                                handleSelectItem(selectionValue, checked === true)
+                            }
+                        }}
+                    />
+                </div>
+            </DefaultTD>
+        )
+    }
 
     const renderExternalRow = () => {
         if (!isExternalRow || !renderRow) {
@@ -109,6 +229,7 @@ export function DefaultTableGenerator(
 
                     const tableRow = (
                         <DefaultTR>
+                            {renderSelectionCell(row)}
                             {columns.map((column: WebTableGeneratorColumnProps, index: number) => {
                                 if (column.isHidden) {
                                     return
@@ -149,6 +270,7 @@ export function DefaultTableGenerator(
             <DefaultTable containerContent={renderExternalRow()}>
                 <DefaultTHead>
                     <DefaultTR>
+                        {renderSelectionHeader()}
                         {engine.getColumns().map((column: WebTableGeneratorColumnProps, index: number) => {
                             if (column.isHidden) {
                                 return

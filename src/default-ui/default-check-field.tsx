@@ -11,7 +11,7 @@ import {
     Thumb as SwitchThumbPrimitive,
 } from "@radix-ui/react-switch";
 import {mergeWind} from "./../common/tailwind-utils";
-import {CheckIcon} from "lucide-react";
+import {CheckIcon, MinusIcon} from "lucide-react";
 import {useState} from "mfront";
 
 
@@ -114,12 +114,13 @@ export function DefaultCheckField(
     )
 }
 
-function Checkbox({ className, ...props }: UIComponentProps<typeof CheckboxPrimitive>) {
+export function Checkbox({ className, ...props }: UIComponentProps<typeof CheckboxPrimitive>) {
   return (
     <CheckboxPrimitive
       data-tag="checkbox"
       className={mergeWind(
-        "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-danger/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-danger/40 dark:data-[state=checked]:bg-primary",
+        "peer group/checkbox size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-danger/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-danger/40 dark:data-[state=checked]:bg-primary",
+        "data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary",
         className
       )}
       {...props}
@@ -128,7 +129,8 @@ function Checkbox({ className, ...props }: UIComponentProps<typeof CheckboxPrimi
         data-tag="checkbox-indicator"
         className="grid place-content-center text-current transition-none"
       >
-        <CheckIcon className="size-3.5" />
+        <CheckIcon className="size-3.5 group-data-[state=indeterminate]/checkbox:hidden" />
+        <MinusIcon className="hidden size-3.5 group-data-[state=indeterminate]/checkbox:block" />
       </CheckboxIndicatorPrimitive>
     </CheckboxPrimitive>
   )
