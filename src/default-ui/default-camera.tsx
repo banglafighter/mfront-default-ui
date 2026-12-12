@@ -27,7 +27,8 @@ import {
     ZoomInIcon,
     ZoomOutIcon,
     XIcon,
-    CropIcon
+    CropIcon,
+    FlipHorizontal2Icon
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type {Area, Point} from "react-easy-crop";
@@ -42,6 +43,7 @@ export function DefaultCamera({
     fileName = "photo.jpg",
     preferredCamera = "Brio",
     autoStart = true,
+    mirrorPreview = true,
     disabled = false,
     className,
     onCapture,
@@ -58,6 +60,7 @@ export function DefaultCamera({
 
     const [devices, setDevices] = mmReactUseState<MediaDeviceInfo[]>([])
     const [deviceId, setDeviceId] = mmReactUseState("")
+    const [mirrored, setMirrored] = mmReactUseState(mirrorPreview)
 
     const [capturedImage, setCapturedImage] = mmReactUseState("")
     const [previewImage, setPreviewImage] = mmReactUseState("")
@@ -229,6 +232,11 @@ export function DefaultCamera({
             void startCamera()
         }
     }, [disabled, autoStart])
+
+
+    mmReactUseEffect(() => {
+        setMirrored(mirrorPreview)
+    }, [mirrorPreview])
 
 
     function capturePhoto() {
@@ -419,6 +427,7 @@ export function DefaultCamera({
                     muted
                     playsInline
                     className={"size-full object-cover object-center"}
+                    style={{transform: mirrored ? "scaleX(-1)" : "none"}}
                 />
 
                 {ready && (
@@ -443,6 +452,27 @@ export function DefaultCamera({
                             <Badge variant={"success"}>
                                 {_t("LIVE")}
                             </Badge>
+                        </div>
+
+                        <div className={"absolute top-3 right-3 z-10"}>
+                            <Button
+                                type={"button"}
+                                variant={"ghost"}
+                                size={"iconSm"}
+                                disabled={disabled}
+                                className={mergeWind(
+                                    "bg-black/50 text-white hover:bg-black/70 hover:text-white",
+                                    mirrored && "bg-black/80"
+                                )}
+                                title={mirrored ? _t("Disable mirror") : _t("Enable mirror")}
+                                aria-label={_t("Toggle camera mirror")}
+                                aria-pressed={mirrored}
+                                onClick={() => {
+                                    setMirrored(previous => !previous)
+                                }}
+                            >
+                                <FlipHorizontal2Icon size={16}/>
+                            </Button>
                         </div>
 
                         <div className={"absolute bottom-3 right-3 text-xs text-white"}>
