@@ -62,6 +62,7 @@ import {
     DefaultItemTitle
 } from "./default-ui/default-item";
 import {DefaultRadioButtonField} from "./default-ui/default-radio-button-field";
+import { DefaultCamera } from "./default-ui/default-camera";
 
 
 export const DefaultUIComponent: UIComponentSpec = {
@@ -131,6 +132,7 @@ export const DefaultUIComponent: UIComponentSpec = {
     Pagination: DefaultPagination,
     Calendar: DefaultCalendar,
     DateTimeField: DefaultDateTimeField,
+    Camera: DefaultCamera,
 }
 
 export const DefaultUIAction: UIActionSpec = {
