@@ -45,6 +45,19 @@ export function DefaultCamera({
     autoStart = true,
     mirrorPreview = true,
     disabled = false,
+
+    showHeader = true,
+    showFooter = true,
+    showInstructions = true,
+    showPhotoInformation = true,
+
+    title = _t("Capture Photo"),
+    subtitle = _t("Position your face inside the frame."),
+    cropSubtitle = _t("Adjust your photo inside the frame."),
+    previewSubtitle = _t("Review your photo before confirming."),
+    confirmedSubtitle = _t("Photo confirmed successfully."),
+    instructions = _t("Keep your face straight and look at the camera."),
+
     className,
     onCapture,
     onCancel,
@@ -598,7 +611,7 @@ export function DefaultCamera({
 
 
     const renderPhotoInformation = () => {
-        if (!photo || !previewImage) return null
+        if (!showPhotoInformation || !photo || !previewImage) return null
 
         return (
             <div className={"flex items-center justify-center flex-wrap gap-2 text-xs text-muted-foreground"}>
@@ -756,47 +769,61 @@ export function DefaultCamera({
     }
 
 
+    const getSubtitle = () => {
+        if (previewImage) {
+            return confirmed ? confirmedSubtitle : previewSubtitle
+        }
+
+        if (capturedImage) {
+            return cropSubtitle
+        }
+
+        return subtitle
+    }
+
+
     return (
         <Card className={mergeWind("w-full min-w-0 gap-3 py-3", className)}>
 
-            <CardHeader className={"px-3"}>
+            {showHeader && (title || getSubtitle() || onCancel) && (
+                <>
+                    <CardHeader className={"px-3"}>
 
-                <CardTitle>
-                    <div className={"flex items-center gap-2"}>
-                        <CameraIcon size={20}/>
-                        {_t("Capture Photo")}
-                    </div>
-                </CardTitle>
+                        {title && (
+                            <CardTitle>
+                                <div className={"flex items-center gap-2"}>
+                                    <CameraIcon size={20}/>
+                                    {title}
+                                </div>
+                            </CardTitle>
+                        )}
 
-                <CardSubTitle>
-                    {previewImage
-                        ? confirmed
-                            ? _t("Photo confirmed successfully.")
-                            : _t("Review your photo before confirming.")
-                        : capturedImage
-                            ? _t("Adjust your photo inside the frame.")
-                            : _t("Position your face inside the frame.")
-                    }
-                </CardSubTitle>
+                        {getSubtitle() && (
+                            <CardSubTitle>
+                                {getSubtitle()}
+                            </CardSubTitle>
+                        )}
 
-                {onCancel && (
-                    <CardAction>
-                        <Button
-                            type={"button"}
-                            variant={"ghost"}
-                            size={"iconSm"}
-                            disabled={processing}
-                            aria-label={_t("Cancel")}
-                            onClick={cancel}
-                        >
-                            <XIcon size={16}/>
-                        </Button>
-                    </CardAction>
-                )}
+                        {onCancel && (
+                            <CardAction>
+                                <Button
+                                    type={"button"}
+                                    variant={"ghost"}
+                                    size={"iconSm"}
+                                    disabled={processing}
+                                    aria-label={_t("Cancel")}
+                                    onClick={cancel}
+                                >
+                                    <XIcon size={16}/>
+                                </Button>
+                            </CardAction>
+                        )}
 
-            </CardHeader>
+                    </CardHeader>
 
-            <Separator/>
+                    <Separator/>
+                </>
+            )}
 
             <CardBody className={"flex flex-col gap-3 px-3"}>
 
@@ -819,9 +846,9 @@ export function DefaultCamera({
 
                 {renderPhotoInformation()}
 
-                {!capturedImage && ready && (
+                {showInstructions && instructions && !capturedImage && ready && (
                     <div className={"text-center text-xs text-muted-foreground"}>
-                        {_t("Keep your face straight and look at the camera.")}
+                        {instructions}
                     </div>
                 )}
 
@@ -836,24 +863,28 @@ export function DefaultCamera({
 
             </CardBody>
 
-            <Separator/>
+            {showFooter && (
+                <>
+                    <Separator/>
+                    <CardFooter className={mergeWind("flex justify-end gap-1.5 px-2", capturedImage && !onCancel ? "flex-nowrap" : "flex-wrap")}>
+                        {onCancel && (
+                            <Button
+                                type={"button"}
+                                variant={"ghost"}
+                                disabled={processing}
+                                onClick={cancel}
+                            >
+                                {_t("Cancel")}
+                            </Button>
+                        )}
 
-            <CardFooter className={mergeWind("flex justify-end gap-1.5 px-2", capturedImage && !onCancel ? "flex-nowrap" : "flex-wrap")}>
-                {onCancel && (
-                    <Button
-                        type={"button"}
-                        variant={"ghost"}
-                        disabled={processing}
-                        onClick={cancel}
-                    >
-                        {_t("Cancel")}
-                    </Button>
-                )}
+                        {renderCameraActions()}
+                        {renderCropActions()}
+                        {renderPreviewActions()}
+                    </CardFooter>
+                </>
+            )}
 
-                {renderCameraActions()}
-                {renderCropActions()}
-                {renderPreviewActions()}
-            </CardFooter>
         </Card>
     )
 }
